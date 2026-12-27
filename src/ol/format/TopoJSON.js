@@ -114,9 +114,9 @@ class TopoJSON extends JSONFeature {
         scale = transform['scale'];
         translate = transform['translate'];
       }
-      const arcs = topoJSONTopology['arcs'];
+      let arcs = topoJSONTopology['arcs'];
       if (transform && scale && translate) {
-        transformArcs(arcs, scale, translate);
+        arcs = transformArcs(arcs, scale, translate);
       }
       /** @type {Array<Feature>} */
       const features = [];
@@ -233,8 +233,9 @@ function concatenateArcs(indices, arcs) {
  * @return {Point} Geometry.
  */
 function readPointGeometry(object, scale, translate) {
-  const coordinates = object['coordinates'];
+  let coordinates = object['coordinates'];
   if (scale && translate) {
+    coordinates = coordinates.slice(0);
     transformVertex(coordinates, scale, translate);
   }
   return new Point(coordinates);
@@ -249,11 +250,15 @@ function readPointGeometry(object, scale, translate) {
  * @return {MultiPoint} Geometry.
  */
 function readMultiPointGeometry(object, scale, translate) {
-  const coordinates = object['coordinates'];
+  let coordinates = object['coordinates'];
   if (scale && translate) {
+    const transformed = new Array(coordinates.length);
     for (let i = 0, ii = coordinates.length; i < ii; ++i) {
-      transformVertex(coordinates[i], scale, translate);
+      const vertex = coordinates[i].slice(0);
+      transformVertex(vertex, scale, translate);
+      transformed[i] = vertex;
     }
+    coordinates = transformed;
   }
   return new MultiPoint(coordinates);
 }
@@ -426,10 +431,7 @@ function readFeatureFromGeometry(
   /** @type {Object<string, *>|undefined} */
   let properties = object.properties;
   if (property) {
-    if (!properties) {
-      /** @type {Object<string, *>} */
-      properties = {};
-    }
+    properties = Object.assign({}, properties);
     properties[property] = name;
   }
   if (properties) {
@@ -439,37 +441,44 @@ function readFeatureFromGeometry(
 }
 
 /**
- * Apply a linear transform to array of arcs.  The provided array of arcs is
- * modified in place.
+ * Apply a linear transform to array of arcs.
  *
  * @param {Array<Array<import("../coordinate.js").Coordinate>>} arcs Array of arcs.
  * @param {Array<number>} scale Scale for each dimension.
  * @param {Array<number>} translate Translation for each dimension.
+ * @return {Array<Array<import("../coordinate.js").Coordinate>>} Transformed arcs.
  */
 function transformArcs(arcs, scale, translate) {
+  const transformed = new Array(arcs.length);
   for (let i = 0, ii = arcs.length; i < ii; ++i) {
-    transformArc(arcs[i], scale, translate);
+    transformed[i] = transformArc(arcs[i], scale, translate);
   }
+  return transformed;
 }
 
 /**
- * Apply a linear transform to an arc.  The provided arc is modified in place.
+ * Apply a linear transform to an arc.
  *
  * @param {Array<import("../coordinate.js").Coordinate>} arc Arc.
  * @param {Array<number>} scale Scale for each dimension.
  * @param {Array<number>} translate Translation for each dimension.
+ * @return {Array<import("../coordinate.js").Coordinate>} Transformed arc.
  */
 function transformArc(arc, scale, translate) {
+  const transformedArc = new Array(arc.length);
   let x = 0;
   let y = 0;
   for (let i = 0, ii = arc.length; i < ii; ++i) {
     const vertex = arc[i];
     x += vertex[0];
     y += vertex[1];
-    vertex[0] = x;
-    vertex[1] = y;
-    transformVertex(vertex, scale, translate);
+    const transformedVertex = vertex.slice(0);
+    transformedVertex[0] = x;
+    transformedVertex[1] = y;
+    transformVertex(transformedVertex, scale, translate);
+    transformedArc[i] = transformedVertex;
   }
+  return transformedArc;
 }
 
 /**

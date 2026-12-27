@@ -159,6 +159,74 @@ describe('ol/format/TopoJSON.js', function () {
         [[101, -10]],
       );
     });
+
+    it('does not modify the input topology when reading twice', function () {
+      const topology = {
+        type: 'Topology',
+        transform: {
+          scale: [0.5, 0.25],
+          translate: [100, -10],
+        },
+        objects: {
+          land: {
+            type: 'LineString',
+            properties: {
+              name: 'land',
+            },
+            arcs: [0],
+          },
+          capital: {
+            type: 'Point',
+            properties: {
+              name: 'capital',
+            },
+            coordinates: [4, 4],
+          },
+          spots: {
+            type: 'MultiPoint',
+            coordinates: [
+              [0, 0],
+              [4, 4],
+            ],
+          },
+        },
+        arcs: [
+          [
+            [0, 0],
+            [4, 4],
+          ],
+        ],
+      };
+      const original = JSON.parse(JSON.stringify(topology));
+      const format = new TopoJSON({layerName: 'layer'});
+
+      const first = format.readFeatures(topology);
+      const second = format.readFeatures(topology);
+
+      const expectedLine = [
+        [100, -10],
+        [102, -9],
+      ];
+      assert.deepEqual(first[0].getGeometry().getCoordinates(), expectedLine);
+      assert.deepEqual(second[0].getGeometry().getCoordinates(), expectedLine);
+
+      assert.deepEqual(first[1].getGeometry().getCoordinates(), [102, -9]);
+      assert.deepEqual(second[1].getGeometry().getCoordinates(), [102, -9]);
+      assert.deepEqual(first[2].getGeometry().getCoordinates(), [
+        [100, -10],
+        [102, -9],
+      ]);
+      assert.deepEqual(
+        second[2].getGeometry().getCoordinates(),
+        first[2].getGeometry().getCoordinates(),
+      );
+
+      assert.strictEqual(first[0].get('layer'), 'land');
+      assert.strictEqual(second[0].get('layer'), 'land');
+      assert.strictEqual(first[1].get('layer'), 'capital');
+      assert.strictEqual(second[1].get('layer'), 'capital');
+      assert.deepEqual(topology, original);
+    });
   });
 
   describe('#readFeatures()', function () {
